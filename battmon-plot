@@ -1,0 +1,83 @@
+#!/usr/bin/python3
+import csv
+import os
+import shutil
+
+def plot_history(filename="battery-status-log.csv", height=45):
+    if not os.path.exists(filename):
+        print(f"Error: {filename} not found. Start the logger first.")
+        return
+
+    # 1. Get terminal dimensions
+    columns, _ = shutil.get_terminal_size()
+    # Reserve space for Y-axis labels and borders
+    label_width = 8
+    plot_width = columns - label_width - 3 
+    
+    # 2. Read data
+    data = []
+    with open(filename, 'r') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            try:
+                data.append({
+                    'time': row['Timestamp'].split(" ")[1], # Just use the HH:MM:SS
+                    'soc': float(row['SOC (%)'])
+                })
+            except (ValueError, KeyError):
+                continue
+
+    if not data:
+        print("Waiting for data in CSV...")
+        return
+
+    # 3. Trim data to fit the horizontal screen width
+    plot_data = data[-plot_width:] if len(data) > plot_width else data
+    actual_width = len(plot_data)
+
+    # 4. Create the grid (Height = Charge, Width = Time)
+    grid = [[' ' for _ in range(actual_width)] for _ in range(height)]
+
+    for x, point in enumerate(plot_data):
+        soc = point['soc']
+        # Map 0-100% to 0-(height-1)
+        y_idx = int((soc / 100.0) * (height - 1))
+        # Fill everything from bottom to y_idx to make a "solid" area chart
+        for y in range(y_idx + 1):
+            # Use different colors for different levels
+            char = "█"
+            if soc < 20: 
+                char = "\033[91m█\033[0m" # Red
+            elif soc < 50: 
+                char = "\033[93m█\033[0m" # Yellow
+            else: 
+                char = "\033[92m█\033[0m" # Green
+            
+            grid[height - 1 - y][x] = char
+
+    # 5. Print the Graph
+    print("\n" + " " * label_width + "Battery Charge History (SOC %)")
+    print(" " * label_width + "┌" + "─" * actual_width + "┐")
+    
+    for r in range(height):
+        # Generate Y-axis labels
+        val = int(100 - (r * (100 / (height - 1))))
+        label = f"{val}%" if r % 3 == 0 or r == height - 1 else ""
+        
+        row_content = "".join(grid[r])
+        print(f"{label:>7} │{row_content}│")
+
+    print(" " * label_width + "└" + "─" * actual_width + "┘")
+    
+    # Print Start and End timestamps
+    start_t = plot_data[0]['time']
+    end_t = plot_data[-1]['time']
+    padding = actual_width - len(start_t) - len(end_t)
+    if padding > 0:
+        print(" " * (label_width + 1) + start_t + " " * padding + end_t)
+    else:
+        print(" " * (label_width + 1) + end_t)
+
+if __name__ == "__main__":
+    plot_history()
+

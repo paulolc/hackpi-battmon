@@ -1,0 +1,14 @@
+/var/log/battery-status.log {
+    weekly
+    rotate 5
+	size 10M
+    compress
+    delaycompress
+	copytruncate
+    missingok
+    notifempty
+    create 0640 pi pi
+    postrotate
+        /usr/bin/systemctl reload battmon.service > /dev/null 2>&1
+    endscript
+}

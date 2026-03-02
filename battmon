@@ -1,0 +1,66 @@
+#!/usr/bin/python3
+import smbus2
+import time
+import csv
+from datetime import datetime
+
+class MAX17048:
+    def __init__(self, i2c_bus=13, i2c_address=0x36):
+        self.bus = smbus2.SMBus(i2c_bus)
+        self.address = i2c_address
+
+    def _read_16bit_register(self, reg):
+        # Reads two bytes and combines them (Big-Endian)
+        data = self.bus.read_i2c_block_data(self.address, reg, 2)
+        return (data[0] << 8) | data[1]
+
+    def read_voltage(self):
+        try:
+            raw = self._read_16bit_register(0x02)
+            return raw * 0.000078125
+        except Exception as e:
+            return None
+
+    def read_soc(self):
+        try:
+            raw = self._read_16bit_register(0x04)
+            return raw / 256.0
+        except Exception as e:
+            return None
+
+    def close(self):
+        self.bus.close()
+
+if __name__ == "__main__":
+    gauge = MAX17048()
+    filename = "/var/log/battery-status.log"
+
+    # Initialize CSV file with headers
+    with open(filename, mode='a', newline='') as f:
+        writer = csv.writer(f)
+        if f.tell() == 0:  # Write header only if file is empty
+            writer.writerow(["Timestamp", "Voltage (V)", "SOC (%)"])
+
+    try:
+        print(f"Logging data to {filename}. Press Ctrl+C to stop.")
+        # print(f"{'Timestamp':<20} | {'Voltage':<10} | {'SOC'}")
+        # print("-" * 45)
+
+        while True:
+            v = gauge.read_voltage()
+            p = gauge.read_soc()
+            now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+            if v is not None and p is not None:
+                # Print to console
+                # print(f"{now:<20} | {v:>7.3f} V | {p:>6.2f}%")
+                
+                # Append to CSV
+                with open(filename, mode='a', newline='') as f:
+                    csv.writer(f).writerow([now, round(v, 4), round(p, 2)])
+
+            time.sleep(5)  # Log every 5 seconds (adjust as needed)
+
+    except KeyboardInterrupt:
+        print("\nLogging stopped.")
+        gauge.close()

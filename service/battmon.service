@@ -1,0 +1,13 @@
+[Unit]
+Description=Hackberry Pi Battery Status Log Service
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/battmon
+Restart=always
+User=pi
+Group=pi
+WorkingDirectory=/usr/local/bin
+
+[Install]
+WantedBy=multi-user.target
